@@ -1,0 +1,195 @@
+============================================================
+DEPLOYING DJANGO TO RENDER (FREE TIER)
+============================================================
+From GitHub to Live Website — Minimal Steps
+
+
+============================================================
+WHAT YOU NEED
+============================================================
+
+  1. A working Django project pushed to GitHub
+  2. A Render account (https://render.com — sign up with GitHub)
+
+
+============================================================
+STEP 1: MAKE SURE THESE FILES EXIST
+============================================================
+
+Your project folder (where manage.py lives) should have:
+
+  django_project/
+  ├── manage.py
+  ├── requirements.txt
+  ├── django_project/
+  │   ├── settings.py
+  │   ├── urls.py
+  │   └── wsgi.py
+  └── ...
+
+--- requirements.txt ---
+
+  Generate it:
+    pip freeze > requirements.txt
+
+  Must include at minimum:
+    Django>=4.2
+    gunicorn
+    whitenoise
+
+
+============================================================
+STEP 2: UPDATE settings.py
+============================================================
+
+--- Add at the TOP ---
+
+  import os
+
+--- Set DEBUG ---
+
+  DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+
+--- Set ALLOWED_HOSTS ---
+
+  ALLOWED_HOSTS = ['*']
+
+  (Or restrict to: ['your-app-name.onrender.com', '127.0.0.1'])
+
+--- Add WhiteNoise to MIDDLEWARE (right after SecurityMiddleware) ---
+
+  MIDDLEWARE = [
+      'django.middleware.security.SecurityMiddleware',
+      'whitenoise.middleware.WhiteNoiseMiddleware',     # ADD THIS
+      ...
+  ]
+
+--- Configure static files ---
+
+  STATIC_URL = '/static/'
+  STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+
+============================================================
+STEP 3: PUSH CHANGES TO GITHUB
+============================================================
+
+  git add .
+  git commit -m "ready for Render deployment"
+  git push origin main
+
+
+============================================================
+STEP 4: DEPLOY ON RENDER
+============================================================
+
+  1. Go to https://render.com
+  2. Sign up / Log in with your GitHub account
+  3. Click "New" > "Web Service"
+  4. Connect your GitHub repository
+  5. Fill in the settings:
+
+     ┌─────────────────┬──────────────────────────────────────────┐
+     │ Field           │ Value                                    │
+     ├─────────────────┼──────────────────────────────────────────┤
+     │ Name            │ your-app-name                            │
+     │ Runtime         │ Python                                   │
+     │ Build Command   │ ./build.sh                                │
+     │ Start Command   │ gunicorn django_project.wsgi:application  │
+     │ Instance Type   │ Free                                     │
+     └─────────────────┴──────────────────────────────────────────┘
+
+  6. Add Environment Variable:
+     Key: PYTHON_VERSION    Value: 3.11.9
+
+  7. Click "Create Web Service"
+  8. Wait 2-5 minutes for deployment
+
+
+============================================================
+STEP 5: MIGRATIONS & SUPERUSER (NO SHELL NEEDED)
+============================================================
+
+  Migrations run automatically via build.sh on every deploy.
+
+  To create a superuser, add this to the END of build.sh:
+
+     python manage.py shell -c "
+     from django.contrib.auth.models import User
+     if not User.objects.filter(username='admin').exists():
+         User.objects.create_superuser('admin', 'admin@example.com', 'your-password')
+     "
+
+  Or set environment variables on Render and use them:
+     DJANGO_SUPERUSER_USERNAME=admin
+     DJANGO_SUPERUSER_EMAIL=admin@example.com
+     DJANGO_SUPERUSER_PASSWORD=your-password
+
+  Then add to build.sh:
+     python manage.py createsuperuser --noinput || true
+
+  NOTE: The "Shell" tab on Render requires a paid plan.
+
+
+============================================================
+STEP 6: VISIT YOUR SITE
+============================================================
+
+  Your app is live at:
+    https://your-app-name.onrender.com
+
+  Admin panel:
+    https://your-app-name.onrender.com/admin/
+
+
+============================================================
+UPDATING YOUR APP
+============================================================
+
+Every time you make changes:
+
+  git add .
+  git commit -m "describe your change"
+  git push origin main
+
+Render auto-deploys on every push to GitHub.
+No extra commands needed.
+
+
+============================================================
+IMPORTANT NOTES
+============================================================
+
+  - Free tier sleeps after 15 minutes of inactivity
+  - First request after sleep takes ~30 seconds
+  - Render free tier uses SQLite (data resets on redeploy)
+  - For persistent data, add a Render PostgreSQL database:
+      1. Render dashboard > New > PostgreSQL
+      2. Copy the "Internal Database URL"
+      3. Add as environment variable: DATABASE_URL
+      4. Install dj-database-url package and configure settings.py
+
+  - To keep the app awake, use an external pinger like:
+      https://cron-job.org (free, pings your URL every 14 min)
+
+
+============================================================
+TROUBLESHOOTING
+============================================================
+
+ERROR: "ModuleNotFoundError"
+FIX:   Check that the module is in requirements.txt
+
+ERROR: "Application failed to start"
+FIX:   Check Start Command matches your project name
+       Should be: gunicorn django_project.wsgi:application
+
+ERROR: "Static files not loading"
+FIX:   1. WhiteNoise must be in MIDDLEWARE
+       2. STATIC_ROOT must be set in settings.py
+       3. Redeploy
+
+ERROR: "DisallowedHost"
+FIX:   Set ALLOWED_HOSTS = ['*'] in settings.py
+
+LOGS:  Render dashboard > your service > "Logs" tab
