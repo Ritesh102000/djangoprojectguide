@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Middleware Demo{% endblock %}
+
+{% block content %}
+{# HOW DJANGO TEMPLATES WORK:                                              #}
+{#   {{ variable }}       — outputs a context variable                     #}
+{#   template tags        — if, for, url, extends, block, etc.             #}
+{#   template comments    — not shown in browser source                    #}
+{#   Filters: {{ value|upper }} {{ value|length }} {{ value|default:"" }}  #}
+{#   The 'context' dict from views.py provides: title, request_count, etc  #}
+
+<div class="demo-section">
+  <h2>What is Middleware?</h2>
+  <div class="concept-box">
+    <p>
+      Middleware is a <strong>framework of hooks</strong> into Django's request/response processing.
+      It's a light, low-level "plugin" system for <strong>globally altering</strong> Django's input or output.
+    </p>
+    <p>
+      Every HTTP request passes through ALL middleware (top to bottom) before reaching a view.<br>
+      Every HTTP response passes through ALL middleware (bottom to top) before going to the browser.
+    </p>
+    <div class="flow-diagram">
+      <code>Browser → SecurityMiddleware → SessionMiddleware → ... → YOUR VIEW → ... → Browser</code>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     PASSING DATA FROM VIEW TO TEMPLATE
+     The {{ request_count }} below reads from the context dict
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Live Demo: Middleware is Running Right Now!</h2>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <h3>Your Session Request Count</h3>
+      <!-- {{ request_count }} reads context['request_count'] from views.py -->
+      <p class="big-number">{{ request_count }}</p>
+      <p>Our RequestLoggerMiddleware incremented this before this view even ran.</p>
+    </div>
+  </div>
+
+  <a href="{% url 'middleware_demo:trigger' %}" class="btn">
+    Trigger Another Request (watch terminal + this counter)
+  </a>
+
+  <div class="info-box">
+    <strong>Open your terminal</strong> — you should see print statements from both middleware
+    classes for every request you make. Also open browser DevTools (F12 > Network > select
+    any request > Headers) to see the custom response headers we added.
+  </div>
+</div>
+
+<!-- ============================================================
+     LOOPING OVER CONTEXT DATA WITH for loop
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Two Types of Custom Middleware</h2>
+  <p>Both are registered in <code>settings.py → MIDDLEWARE</code> list.</p>
+
+  {% for mw in middleware_types %}
+  <div class="code-card">
+    <h3>{{ forloop.counter }}. {{ mw.name }}</h3>
+    <p><strong>Class/Function name:</strong> <code>{{ mw.class }}</code></p>
+    <p>{{ mw.description }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- ============================================================
+     CLASS-BASED MIDDLEWARE CODE EXPLANATION
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Class-Based Middleware Structure (middleware_demo/middleware.py)</h2>
+  <pre class="code-block">
+class RequestLoggerMiddleware:
+
+    def __init__(self, get_response):
+        # Called ONCE when server starts
+        # Store get_response to use later
+        self.get_response = get_response
+
+    def __call__(self, request):
+        # === RUNS BEFORE THE VIEW ===
+        print("Before view: request arrived")
+
+        response = self.get_response(request)  # &lt;-- VIEW RUNS HERE
+
+        # === RUNS AFTER THE VIEW ===
+        response['X-Custom-Header'] = 'Hello!'
+        return response
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        # Called JUST BEFORE the view function executes
+        # Return None to continue; return HttpResponse to skip the view
+        return None
+
+    def process_exception(self, request, exception):
+        # Called if the view raises an exception
+        return None  # Let Django handle it
+
+    def process_template_response(self, request, response):
+        # Called if the response is a TemplateResponse
+        return response
+  </pre>
+</div>
+
+<!-- ============================================================
+     FUNCTION-BASED MIDDLEWARE CODE EXPLANATION
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Function-Based Middleware Structure</h2>
+  <pre class="code-block">
+def simple_timing_middleware(get_response):
+    # === RUNS ONCE AT SERVER STARTUP (like __init__) ===
+    print("Middleware initialized")
+
+    def middleware(request):
+        # === RUNS BEFORE THE VIEW ===
+        start_time = time.time()
+
+        response = get_response(request)  # &lt;-- VIEW RUNS HERE
+
+        # === RUNS AFTER THE VIEW ===
+        elapsed = (time.time() - start_time) * 1000
+        response['X-Response-Time-ms'] = elapsed
+        return response
+
+    return middleware  # Return the inner function
+  </pre>
+</div>
+
+<!-- ============================================================
+     ACTIVATING MIDDLEWARE
+     ============================================================ -->
+<div class="demo-section">
+  <h2>How to Activate Custom Middleware (settings.py)</h2>
+  <pre class="code-block">
+MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    # ... other built-in middleware ...
+
+    # Add your custom middleware at the end:
+    'middleware_demo.middleware.RequestLoggerMiddleware',   # Class-based
+    'middleware_demo.middleware.simple_timing_middleware',  # Function-based
+]
+  </pre>
+  <div class="warning-box">
+    <strong>Order matters!</strong> AuthenticationMiddleware MUST come after
+    SessionMiddleware because it reads from the session to identify the user.
+    Always check middleware dependencies when ordering.
+  </div>
+</div>
+
+<!-- ============================================================
+     NAVIGATION
+     ============================================================ -->
+<div class="nav-links">
+  <a href="{% url 'caching_demo:home' %}" class="btn btn-next">Next: Caching Demo →</a>
+</div>
+
+{% endblock %}

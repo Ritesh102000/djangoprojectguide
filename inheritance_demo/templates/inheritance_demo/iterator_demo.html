@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}ORM Iterator Demo{% endblock %}
+
+{% block content %}
+<div class="demo-section">
+  <h2>Django ORM Iterator</h2>
+  <div class="concept-box">
+    <p>
+      Normally <code>Model.objects.all()</code> loads <strong>ALL rows into RAM at once</strong>.<br>
+      With <code>.iterator()</code>, Django fetches rows <strong>one at a time</strong> (or in small batches),
+      using constant memory regardless of how many rows exist.
+    </p>
+  </div>
+
+  <pre class="code-block">
+# WITHOUT iterator — all {{ student_count }} rows loaded into RAM at once:
+students = list(Student.objects.all())   # Could be gigabytes of RAM!
+
+# WITH iterator — only one row in memory at a time:
+for student in Student.objects.iterator(chunk_size=100):
+    process(student)   # Memory stays constant even with millions of rows
+
+# Practical use — aggregate data from a huge table:
+total = 0
+for assignment in Assignment.objects.iterator():
+    total += assignment.max_marks
+  </pre>
+
+  <h3>Results from views.py:</h3>
+  {% for result in results %}
+    <div class="code-card">{{ result }}</div>
+  {% endfor %}
+
+  <div class="warning-box" style="margin-top:15px;">
+    <strong>Limitations of iterator():</strong><br>
+    • Cannot reuse the queryset (it's a one-time forward cursor)<br>
+    • Does NOT work with <code>prefetch_related()</code><br>
+    • Best for write-once processing (exports, reports, bulk updates)
+  </div>
+</div>
+
+<a href="{% url 'inheritance_demo:home' %}" class="btn">← Back</a>
+{% endblock %}

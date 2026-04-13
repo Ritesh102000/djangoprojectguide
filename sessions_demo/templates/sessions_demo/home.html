@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Sessions & Cookies Demo{% endblock %}
+
+{% block content %}
+
+<div class="demo-section">
+  <h2>Cookies vs Sessions</h2>
+  <div class="concept-box">
+    <p>
+      <strong>Cookies</strong> are small text files stored in the <em>browser</em>.
+      Visible and editable by the user. Limited to ~4KB.
+    </p>
+    <p>
+      <strong>Sessions</strong> store data on the <em>server</em> (database).
+      Only a random Session ID is stored in the browser cookie.
+      The actual data (username, cart, etc.) never leaves the server.
+    </p>
+    <div class="flow-diagram">
+      <code>Browser --[sessionid cookie]--> Django --[DB lookup]--> Session data</code>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     CURRENT SESSION DATA (live, from views.py context)
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Your Current Session</h2>
+  <p><strong>Session ID:</strong>
+    <code>{{ session_key|default:"No session yet — click Create Session below" }}</code>
+  </p>
+
+  <h3>Session Variables:</h3>
+  {% if session_data %}
+    <table class="data-table">
+      <thead><tr><th>Key</th><th>Value</th></tr></thead>
+      <tbody>
+        {% for key, value in session_data.items %}
+        <tr>
+          <td><code>{{ key }}</code></td>
+          <td>{{ value }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="empty-state">No session variables set yet. Click "Create Session" below.</p>
+  {% endif %}
+
+  <h3>Your Browser Cookies:</h3>
+  <table class="data-table">
+    <thead><tr><th>Cookie Name</th><th>Value (truncated)</th></tr></thead>
+    <tbody>
+      {% for key, value in cookie_data.items %}
+      <tr>
+        <td><code>{{ key }}</code></td>
+        <td><code>{{ value|truncatechars:40 }}</code></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- ============================================================
+     SESSION CRUD BUTTONS
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Session CRUD Operations</h2>
+  <div class="button-group">
+    <a href="{% url 'sessions_demo:create' %}" class="btn" style="background:#27ae60;">
+      CREATE Session Variables
+    </a>
+    <a href="{% url 'sessions_demo:access' %}" class="btn" style="background:#2980b9;">
+      READ Session Variables
+    </a>
+    <a href="{% url 'sessions_demo:update' %}" class="btn" style="background:#f39c12;">
+      UPDATE Session Variables
+    </a>
+    <a href="{% url 'sessions_demo:delete' %}" class="btn" style="background:#e67e22;">
+      DELETE Some Keys
+    </a>
+    <a href="{% url 'sessions_demo:flush' %}" class="btn" style="background:#e74c3c;">
+      FLUSH Entire Session
+    </a>
+  </div>
+
+  <h3>Cookie Operations:</h3>
+  <div class="button-group">
+    <a href="{% url 'sessions_demo:set_cookie' %}" class="btn" style="background:#8e44ad;">
+      Set Cookies
+    </a>
+    <a href="{% url 'sessions_demo:delete_cookie' %}" class="btn" style="background:#7f8c8d;">
+      Delete Cookies
+    </a>
+  </div>
+</div>
+
+<!-- ============================================================
+     SESSION CODE REFERENCE
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Session Code Reference (views.py)</h2>
+  <pre class="code-block">
+# CREATE: store values
+request.session['username'] = 'alice'
+request.session['score'] = 95
+
+# READ: safely with .get()
+username = request.session.get('username', 'Guest')
+
+# UPDATE: reassign + mark modified for nested objects
+request.session['score'] = request.session['score'] + 5
+request.session.modified = True  # needed for in-place mutations
+
+# DELETE: specific key
+try:
+    del request.session['username']
+except KeyError:
+    pass
+
+# FLUSH: wipe entire session (logout equivalent)
+request.session.flush()
+  </pre>
+</div>
+
+<!-- ============================================================
+     COOKIE CODE REFERENCE
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Cookie Code Reference (views.py)</h2>
+  <pre class="code-block">
+# SET a cookie on the response
+response = HttpResponse("Hello")
+response.set_cookie(
+    key='theme',
+    value='dark',
+    max_age=3600,      # Expires in 1 hour
+    httponly=True,     # Not readable by JavaScript (XSS protection)
+    samesite='Lax',    # CSRF protection
+)
+
+# READ a cookie from the request
+theme = request.COOKIES.get('theme', 'light')
+
+# DELETE a cookie
+response.delete_cookie('theme')
+  </pre>
+</div>
+
+<!-- ============================================================
+     DJANGO SESSION SETUP IN settings.py
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Django Session Setup (settings.py)</h2>
+  <pre class="code-block">
+INSTALLED_APPS = [
+    ...
+    'django.contrib.sessions',   # Required for session support
+    ...
+]
+
+MIDDLEWARE = [
+    ...
+    'django.contrib.sessions.middleware.SessionMiddleware',   # Must be in list
+    ...
+]
+
+# Session backend (where session data is stored)
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'  # Database (default)
+
+# How long sessions last (in seconds)
+SESSION_COOKIE_AGE = 1209600  # 2 weeks
+
+# Delete session when browser closes
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+
+# Run this command to create the session table:
+# python manage.py migrate
+  </pre>
+</div>
+
+<div class="nav-links">
+  <a href="{% url 'caching_demo:home' %}" class="btn">← Back: Caching</a>
+  <a href="{% url 'inheritance_demo:home' %}" class="btn btn-next">Next: Model Inheritance →</a>
+</div>
+
+{% endblock %}

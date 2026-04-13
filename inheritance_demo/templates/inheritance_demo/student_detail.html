@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ student.full_name }}{% endblock %}
+
+{% block content %}
+<div class="demo-section">
+  <h2>URL → View: &lt;str:roll_number&gt; Demo</h2>
+  <div class="concept-box">
+    <p>
+      URL visited: <strong>/inheritance/student/{{ roll_number_from_url }}/</strong><br>
+      Django captured <code>"{{ roll_number_from_url }}"</code> as a string and passed it
+      as <code>roll_number="{{ roll_number_from_url }}"</code> to the view.
+    </p>
+  </div>
+  <pre class="code-block">
+# urls.py
+path('student/&lt;str:roll_number&gt;/', views.student_detail, name='student_detail')
+
+# views.py
+def student_detail(request, roll_number):   # roll_number = "{{ roll_number_from_url }}"
+    student = get_object_or_404(Student, roll_number=roll_number)
+    ...
+  </pre>
+</div>
+
+<div class="demo-section">
+  <h2>Student Profile — Multi-Table Inheritance in Action</h2>
+  <div class="concept-box">
+    <p>
+      <code>student.first_name</code> and <code>student.email</code> come from the
+      <strong>Person table</strong> (via an automatic JOIN).<br>
+      <code>student.roll_number</code> and <code>student.enrolled_year</code> come from
+      the <strong>Student table</strong>.
+    </p>
+  </div>
+  <table class="data-table">
+    <tr><th>Field</th><th>Value</th><th>Source Table</th></tr>
+    <tr><td>First Name</td><td>{{ student.first_name }}</td><td><code>inheritance_demo_person</code></td></tr>
+    <tr><td>Last Name</td><td>{{ student.last_name }}</td><td><code>inheritance_demo_person</code></td></tr>
+    <tr><td>Email</td><td>{{ student.email }}</td><td><code>inheritance_demo_person</code></td></tr>
+    <tr><td>Roll Number</td><td>{{ student.roll_number }}</td><td><code>inheritance_demo_student</code></td></tr>
+    <tr><td>Enrolled Year</td><td>{{ student.enrolled_year }}</td><td><code>inheritance_demo_student</code></td></tr>
+  </table>
+</div>
+
+<a href="{% url 'inheritance_demo:home' %}" class="btn">← Back</a>
+{% endblock %}

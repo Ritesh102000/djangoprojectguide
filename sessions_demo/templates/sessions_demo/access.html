@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Reading Session Data{% endblock %}
+{% block content %}
+
+<div class="demo-section">
+  <h2>Reading Session Variables</h2>
+  <div class="concept-box">
+    <p>This view demonstrates <strong>safely reading</strong> session data using <code>.get()</code>.</p>
+  </div>
+
+  {% if session_exists %}
+    <div class="success-box">Session exists! Data was retrieved successfully.</div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <h3>Username</h3>
+        <p class="big-number" style="font-size:1.5rem;">{{ username }}</p>
+      </div>
+      <div class="stat-card">
+        <h3>Score</h3>
+        <p class="big-number">{{ score }}</p>
+      </div>
+    </div>
+    <h3>Completed Topics:</h3>
+    <ul>
+      {% for topic in topics %}
+        <li>{{ topic }}</li>
+      {% empty %}
+        <li>No topics completed yet.</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="warning-box">
+      No session data found. <a href="{% url 'sessions_demo:create' %}">Create a session first</a>.
+    </div>
+  {% endif %}
+
+  <pre class="code-block">
+# Safe reading with .get() — never raises KeyError
+username = request.session.get('username', 'Guest')  # default: 'Guest'
+score    = request.session.get('score', 0)            # default: 0
+
+# Check if a key exists
+if 'username' in request.session:
+    print("User is logged in")
+  </pre>
+</div>
+
+<a href="{% url 'sessions_demo:home' %}" class="btn">← Back to Sessions Home</a>
+{% endblock %}

@@ -1,0 +1,610 @@
+============================================================
+COMPLETE GUIDE: DEPLOYING ANY DJANGO PROJECT TO HEROKU
+============================================================
+From Zero to Live Website — Every Step Explained
+
+NOTE: Heroku removed its free tier on Nov 28, 2022.
+      Cheapest plan: Eco dynos (~$5/month).
+      Free alternatives listed at the bottom.
+
+
+============================================================
+WHAT YOU NEED BEFORE STARTING
+============================================================
+
+  1. A working Django project on your computer
+  2. Python and pip installed
+  3. A GitHub account (https://github.com)
+  4. A Heroku account (https://signup.heroku.com)
+  5. Git installed on your computer
+  6. Heroku CLI installed on your computer
+
+
+============================================================
+PART 1: INSTALL GIT
+============================================================
+
+Git is a version control system — it tracks changes in your code
+and lets you push code to GitHub and Heroku.
+
+--- Windows ---
+  1. Go to https://git-scm.com/downloads
+  2. Download the Windows installer
+  3. Run the installer (keep all defaults, click Next)
+  4. Open Command Prompt and verify:
+       git --version
+     You should see something like: git version 2.43.0
+
+--- macOS ---
+  1. Open Terminal
+  2. Run: brew install git
+     (or install Xcode Command Line Tools: xcode-select --install)
+  3. Verify: git --version
+
+--- Linux (Ubuntu/Debian) ---
+  1. Run: sudo apt-get install git
+  2. Verify: git --version
+
+--- Configure Git (first time only) ---
+  git config --global user.name "Your Name"
+  git config --global user.email "your.email@example.com"
+
+
+============================================================
+PART 2: INSTALL HEROKU CLI
+============================================================
+
+Heroku CLI lets you create and manage Heroku apps from the terminal.
+
+--- Windows ---
+  1. Go to Heroku Dev Center
+  2. Download the 64-bit installer (or 32-bit if needed)
+  3. Run the installer
+  4. Open Command Prompt and verify:
+       heroku --version
+
+--- macOS ---
+  1. Run: brew tap heroku/brew && brew install heroku
+  2. Verify: heroku --version
+
+--- Linux ---
+  1. Run: curl https://cli-assets.heroku.com/install.sh | sh
+  2. Verify: heroku --version
+
+
+============================================================
+PART 3: CREATE A GITHUB REPOSITORY
+============================================================
+
+  1. Go to https://github.com and log in
+  2. Click the "+" icon (top right) > "New repository"
+  3. Fill in:
+     - Repository name: my-django-project (or whatever you want)
+     - Description: (optional)
+     - Public or Private: your choice
+     - Do NOT check "Add a README" (we'll push existing code)
+  4. Click "Create repository"
+  5. Copy the HTTPS URL shown (looks like:
+     https://github.com/yourusername/my-django-project.git)
+
+     Keep this URL — you'll need it in Part 6.
+
+
+============================================================
+PART 4: INSTALL REQUIRED PYTHON PACKAGES
+============================================================
+
+Open your terminal, activate your virtual environment (if using one),
+and install these packages:
+
+  pip install gunicorn django-on-heroku whitenoise
+
+What each package does:
+
+  gunicorn (Green Unicorn)
+  - A production-grade WSGI server
+  - Replaces Django's built-in "runserver" which is NOT for production
+  - Handles multiple requests simultaneously using worker processes
+
+  django-on-heroku
+  - Automatically configures your Django settings for Heroku
+  - Sets up PostgreSQL database, static files, logging, etc.
+  - Must be called at the bottom of settings.py
+
+  whitenoise
+  - Serves your static files (CSS, JS, images) in production
+  - Django's default static server only works in development
+  - Without this, your site will load but CSS won't work
+
+
+============================================================
+PART 5: CREATE DEPLOYMENT FILES
+============================================================
+
+You need to create 4 files in your project root
+(the folder where manage.py lives):
+
+────────────────────────────────────────────
+FILE 1: requirements.txt
+────────────────────────────────────────────
+
+  Generate it automatically:
+    pip freeze > requirements.txt
+
+  OR create it manually with at minimum:
+    Django>=4.2
+    gunicorn
+    django-on-heroku
+    whitenoise
+
+  What it does:
+  - Lists all Python packages your project needs
+  - Heroku reads this file and runs "pip install" for each package
+  - Without this file, Heroku won't know what to install
+
+────────────────────────────────────────────
+FILE 2: Procfile  (NO file extension!)
+────────────────────────────────────────────
+
+  IMPORTANT: The file must be named exactly "Procfile"
+  - Capital "P"
+  - No extension (NOT Procfile.txt)
+  - Located next to manage.py
+
+  Contents (replace "myproject" with your project folder name):
+
+    web: gunicorn myproject.wsgi --log-file -
+
+  Example — if your folder structure is:
+    mysite/
+    ├── manage.py
+    ├── mysite/          <-- this is your project folder
+    │   ├── settings.py
+    │   ├── urls.py
+    │   └── wsgi.py
+
+  Then your Procfile should say:
+    web: gunicorn mysite.wsgi --log-file -
+
+  What each part means:
+  - "web:"                    = this is a web process (handles HTTP)
+  - "gunicorn"                = use Gunicorn as the WSGI server
+  - "mysite.wsgi"             = path to your wsgi.py file
+  - "--log-file -"            = send logs to stdout (Heroku captures them)
+
+────────────────────────────────────────────
+FILE 3: runtime.txt
+────────────────────────────────────────────
+
+  Contents:
+    python-3.11.9
+
+  What it does:
+  - Tells Heroku which Python version to install
+  - Must match a version Heroku supports
+  - Check your local version: python --version
+  - Check supported versions at Heroku Dev Center
+
+────────────────────────────────────────────
+FILE 4: .gitignore
+────────────────────────────────────────────
+
+  Contents:
+
+    # Database (Heroku uses PostgreSQL, not SQLite)
+    db.sqlite3
+    db.sqlite3-journal
+
+    # Python bytecode
+    *.pyc
+    __pycache__/
+    *.py[cod]
+    *$py.class
+
+    # Virtual environment
+    venv/
+    env/
+    .venv/
+    ENV/
+
+    # IDE / Editor files
+    .vscode/
+    .idea/
+    *.swp
+    *.swo
+
+    # OS files
+    .DS_Store
+    Thumbs.db
+
+    # Environment variables (NEVER commit secrets!)
+    .env
+
+    # Static files (generated, not source)
+    staticfiles/
+
+  What it does:
+  - Tells Git which files to IGNORE (not upload)
+  - Prevents uploading unnecessary/sensitive files
+  - db.sqlite3 is excluded because Heroku uses PostgreSQL
+  - .env is excluded because it may contain SECRET_KEY, passwords
+
+
+============================================================
+PART 6: MODIFY settings.py FOR HEROKU
+============================================================
+
+Make these changes to your settings.py:
+
+--- CHANGE 1: Add imports at the TOP ---
+
+  import os
+  import django_on_heroku
+
+--- CHANGE 2: Set DEBUG to False for production ---
+
+  DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+
+  This means:
+  - On Heroku: DEBUG = False (secure, no error details shown)
+  - Locally: Set DEBUG=True in your environment or keep it True
+
+  For simplicity during learning, you can also just set:
+  DEBUG = True
+
+--- CHANGE 3: Set ALLOWED_HOSTS ---
+
+  ALLOWED_HOSTS = ['*']
+
+  This allows any domain to access your app.
+  For production, you should restrict it:
+  ALLOWED_HOSTS = ['your-app-name.herokuapp.com', '127.0.0.1']
+
+--- CHANGE 4: Add WhiteNoise to MIDDLEWARE ---
+
+  MIDDLEWARE = [
+      'django.middleware.security.SecurityMiddleware',
+      'whitenoise.middleware.WhiteNoiseMiddleware',     # ADD THIS LINE
+      'django.contrib.sessions.middleware.SessionMiddleware',
+      'django.middleware.common.CommonMiddleware',
+      'django.middleware.csrf.CsrfViewMiddleware',
+      'django.contrib.auth.middleware.AuthenticationMiddleware',
+      'django.contrib.messages.middleware.MessageMiddleware',
+      'django.middleware.clickjacking.XFrameOptionsMiddleware',
+  ]
+
+  WhiteNoise MUST be right after SecurityMiddleware.
+
+--- CHANGE 5: Configure static files ---
+
+  STATIC_URL = '/static/'
+  STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+  STATIC_ROOT is where Django collects all static files into
+  one folder for WhiteNoise to serve.
+
+--- CHANGE 6: Add django-on-heroku at the VERY BOTTOM ---
+
+  # This MUST be the last line in settings.py
+  django_on_heroku.settings(locals())
+
+  This automatically configures:
+  - DATABASE_URL → switches from SQLite to Heroku PostgreSQL
+  - ALLOWED_HOSTS → adds your Heroku domain
+  - STATIC_ROOT → sets up static file serving
+  - LOGGING → configures for Heroku's log system
+
+
+============================================================
+PART 7: TEST LOCALLY (Optional but Recommended)
+============================================================
+
+Before deploying, test that your app works with Gunicorn:
+
+  cd your_project_folder    (where manage.py is)
+  python manage.py collectstatic
+  gunicorn myproject.wsgi:application
+
+  Open http://127.0.0.1:8000 in your browser.
+  If it works locally with Gunicorn, it will work on Heroku.
+  Press Ctrl+C to stop.
+
+
+============================================================
+PART 8: PUSH CODE TO GITHUB
+============================================================
+
+  Open terminal in your project folder (where manage.py is):
+
+  # Initialize a Git repository
+  git init
+
+  # Add all files (respects .gitignore)
+  git add .
+
+  # Create your first commit
+  git commit -m "Initial commit - ready for Heroku deployment"
+
+  # Connect to your GitHub repository (use URL from Part 3)
+  git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
+
+  # Push code to GitHub
+  git push -u origin master
+
+  If it asks for credentials:
+  - Username: your GitHub username
+  - Password: use a Personal Access Token (not your password)
+    Go to GitHub > Settings > Developer Settings > Personal Access Tokens
+
+  Your code is now stored on GitHub!
+
+
+============================================================
+PART 9: DEPLOY TO HEROKU
+============================================================
+
+--- STEP A: Login to Heroku ---
+
+  heroku login
+
+  This opens your browser. Click "Log In" and return to terminal.
+
+--- STEP B: Create a Heroku app ---
+
+  heroku create your-app-name
+
+  Example:
+    heroku create my-django-blog
+
+  Rules for app names:
+  - Must be unique across ALL of Heroku
+  - Lowercase letters, numbers, and hyphens only
+  - If the name is taken, try another
+
+  This command does two things:
+  1. Creates a new app on Heroku's servers
+  2. Adds a Git remote called "heroku" to your repo
+
+  Your app URL will be: https://your-app-name.herokuapp.com
+
+--- STEP C: Add a PostgreSQL database ---
+
+  heroku addons:create heroku-postgresql:essential-0
+
+  Why: Heroku doesn't support SQLite (its filesystem is ephemeral).
+  django-on-heroku automatically configures Django to use this database.
+
+--- STEP D: Set environment variables (optional but recommended) ---
+
+  heroku config:set SECRET_KEY='your-random-secret-key-here'
+  heroku config:set DEBUG=False
+
+  You can generate a secret key with Python:
+    python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+
+--- STEP E: Push code to Heroku ---
+
+  git push heroku master
+
+  Watch the terminal — Heroku will:
+  1. Detect Python app (found requirements.txt)
+  2. Select Python version (from runtime.txt)
+  3. Install dependencies (pip install -r requirements.txt)
+  4. Run collectstatic (gather static files)
+  5. Create a "slug" (compiled app package)
+  6. Deploy slug to a Dyno (container)
+  7. Start the web process (from Procfile)
+
+  This takes 1-3 minutes. You'll see:
+    remote: -----> Python app detected
+    remote: -----> Installing python-3.11.9
+    remote: -----> Installing pip
+    remote: -----> Installing dependencies with pip
+    remote: -----> $ python manage.py collectstatic --noinput
+    remote: -----> Launching...
+    remote:        Released v1
+    remote:        https://your-app-name.herokuapp.com/ deployed to Heroku
+
+--- STEP F: Run database migrations ---
+
+  heroku run python manage.py migrate
+
+  This creates all database tables on Heroku PostgreSQL.
+
+--- STEP G: Create a superuser (for /admin/) ---
+
+  heroku run python manage.py createsuperuser
+
+  Enter username, email, and password when prompted.
+
+--- STEP H: Open your live website ---
+
+  heroku open
+
+  Your Django app is now live on the internet!
+
+
+============================================================
+PART 10: UPDATING YOUR APP (After Initial Deployment)
+============================================================
+
+Every time you make code changes:
+
+  # 1. Test locally
+  python manage.py runserver
+
+  # 2. Commit changes
+  git add .
+  git commit -m "describe what you changed"
+
+  # 3. Push to GitHub (backup)
+  git push origin master
+
+  # 4. Push to Heroku (deploy)
+  git push heroku master
+
+  # 5. If you changed models, run migrations
+  heroku run python manage.py migrate
+
+  Heroku automatically restarts your app after each push.
+
+
+============================================================
+PART 11: USEFUL HEROKU COMMANDS
+============================================================
+
+  heroku logs --tail             # Live server logs (Ctrl+C to stop)
+  heroku logs -n 200             # Last 200 log lines
+  heroku ps                      # Check running dynos
+  heroku ps:scale web=1          # Scale to 1 web dyno
+  heroku restart                 # Restart the app
+  heroku run bash                # Open a shell on Heroku server
+  heroku run python manage.py shell  # Django shell on Heroku
+  heroku config                  # View all environment variables
+  heroku config:set KEY=value    # Set an environment variable
+  heroku pg:info                 # Database info
+  heroku pg:psql                 # Connect to database directly
+  heroku apps:info               # App info (URL, dynos, size)
+  heroku apps:destroy            # Delete the app permanently
+
+
+============================================================
+PART 12: TROUBLESHOOTING COMMON ERRORS
+============================================================
+
+ERROR: "No web processes running"
+CAUSE: Procfile is missing or named wrong
+FIX:   - Make sure file is named "Procfile" (capital P, no extension)
+       - Make sure it's in the root folder (next to manage.py)
+       - Check contents: web: gunicorn myproject.wsgi --log-file -
+
+ERROR: "ModuleNotFoundError: No module named 'xyz'"
+CAUSE: Package missing from requirements.txt
+FIX:   - Add the package to requirements.txt
+       - git add . && git commit -m "fix" && git push heroku master
+
+ERROR: "Application Error (H10 - App crashed)"
+CAUSE: Your app crashed during startup
+FIX:   - Run: heroku logs --tail
+       - Look for the actual Python error
+       - Common causes: typo in Procfile, missing import, bad settings
+
+ERROR: "DisallowedHost at /"
+CAUSE: Your Heroku domain is not in ALLOWED_HOSTS
+FIX:   Set ALLOWED_HOSTS = ['*'] in settings.py
+
+ERROR: "Static files not loading (CSS broken / unstyled page)"
+CAUSE: Static files not being served
+FIX:   1. Add whitenoise to MIDDLEWARE (after SecurityMiddleware)
+       2. Set STATIC_ROOT = BASE_DIR / 'staticfiles'
+       3. Run: heroku run python manage.py collectstatic
+       4. Redeploy
+
+ERROR: "OperationalError: no such table"
+CAUSE: Database migrations not run on Heroku
+FIX:   Run: heroku run python manage.py migrate
+
+ERROR: "Push rejected — failed to compile Python app"
+CAUSE: Bad requirements.txt or unsupported Python version
+FIX:   - Check requirements.txt has no typos
+       - Check runtime.txt has a supported Python version
+       - Try removing version pinning: just "Django" instead of "Django==4.2.1"
+
+
+============================================================
+COMPLETE DEPLOYMENT FLOW DIAGRAM
+============================================================
+
+  YOUR COMPUTER                GITHUB                  HEROKU
+  ────────────                 ──────                  ──────
+
+  Write Django code
+       │
+       ▼
+  git add .
+  git commit -m "msg"
+       │
+       ├──── git push origin ────→  Stored as backup
+       │                            (version control)
+       │
+       └──── git push heroku ──────────────────→  Buildpack detects Python
+                                                  pip install requirements
+                                                  collectstatic runs
+                                                  Slug is created
+                                                  Dyno starts
+                                                  Procfile command runs
+                                                  APP IS LIVE!
+
+  Users visit:
+  https://your-app-name.herokuapp.com
+       │
+       ▼
+  Heroku HTTP Router ──→ Dyno ──→ Gunicorn (WSGI) ──→ Django App ──→ Response
+
+
+============================================================
+KEY HEROKU TERMINOLOGY
+============================================================
+
+  Dyno         = A container (like a small virtual computer) that runs your app
+  Slug         = Your compiled app (code + dependencies + runtime), ready to run
+  Buildpack    = Scripts that detect your language and compile your app
+  Procfile     = File that tells Heroku what command starts your app
+  Config Vars  = Environment variables (SECRET_KEY, DATABASE_URL, etc.)
+  Add-on       = Third-party service (PostgreSQL, Redis, email, etc.)
+  Release      = A specific version of slug + config vars + add-ons
+  Pipeline     = A group of apps (development → staging → production)
+  WSGI         = Web Server Gateway Interface (connects web server to Django)
+  Gunicorn     = A Python WSGI server that runs your Django app in production
+
+
+============================================================
+CHECKLIST BEFORE DEPLOYING
+============================================================
+
+  [ ] requirements.txt exists and lists all packages
+  [ ] Procfile exists (capital P, no extension)
+  [ ] runtime.txt exists with Python version
+  [ ] .gitignore exists (excludes db.sqlite3, .env, __pycache__)
+  [ ] settings.py: ALLOWED_HOSTS = ['*']
+  [ ] settings.py: whitenoise in MIDDLEWARE
+  [ ] settings.py: STATIC_ROOT configured
+  [ ] settings.py: django_on_heroku.settings(locals()) at the bottom
+  [ ] Tested locally with: python manage.py runserver
+  [ ] All changes committed: git status shows "working tree clean"
+
+
+============================================================
+FREE ALTERNATIVES TO HEROKU
+============================================================
+
+Since Heroku's free tier is gone, here are free options:
+
+1. PythonAnywhere (https://www.pythonanywhere.com)
+   - EASIEST for beginners — no terminal/CLI needed
+   - Free: 1 web app at yourusername.pythonanywhere.com
+   - Upload code via web browser
+   - Steps: Sign up > Web tab > Add web app > Manual config >
+     Upload files > Set up WSGI > Reload
+
+2. Render (https://render.com)
+   - Most similar to Heroku
+   - Free: Web services (sleeps after 15 min inactivity)
+   - Auto-deploys from GitHub on every push
+   - Create a render.yaml instead of Procfile
+
+3. Railway (https://railway.app)
+   - $5 free credit/month
+   - One-click deploy from GitHub
+   - Built-in PostgreSQL support
+   - Very simple dashboard
+
+4. Fly.io (https://fly.io)
+   - Free tier for small apps
+   - Docker-based (more advanced setup)
+   - Good performance, global deployment
+
+5. Vercel (https://vercel.com)
+   - Best for frontend/static sites
+   - Limited Django support (serverless functions)
+   - Not recommended for full Django apps

@@ -1,0 +1,139 @@
+============================================================
+UNIT 4 DJANGO LEARNING PROJECT — SETUP GUIDE
+============================================================
+
+STEP 1: Install Django
+-----------------------
+  pip install django
+
+STEP 2: Go into the project folder
+------------------------------------
+  cd django_project
+
+STEP 3: Run database migrations
+---------------------------------
+  This creates the SQLite database file (db.sqlite3) and all tables:
+  - Django's built-in tables (users, sessions, admin logs)
+  - middleware_demo_requestlog
+  - caching_demo_article
+  - inheritance_demo_course, inheritance_demo_assignment
+  - inheritance_demo_person, inheritance_demo_student, inheritance_demo_teacher
+  (RecentStudent uses the same table as Student — no extra table)
+
+  python manage.py makemigrations
+  python manage.py migrate
+
+STEP 4: Create a superuser (to access /admin/)
+------------------------------------------------
+  python manage.py createsuperuser
+  (Enter a username, email, and password when prompted)
+
+STEP 5: Start the server
+--------------------------
+  python manage.py runserver
+
+STEP 6: Open in browser
+-------------------------
+  Main site:   http://127.0.0.1:8000/
+  Admin panel: http://127.0.0.1:8000/admin/
+
+============================================================
+WHAT TO EXPLORE (in order from the PDF)
+============================================================
+
+1. MIDDLEWARE  → http://127.0.0.1:8000/middleware/
+   - See both custom middleware classes described in every file
+   - Click "Trigger Another Request" and watch terminal output
+   - Open browser DevTools > Network > Headers to see custom response headers
+
+2. CACHING     → http://127.0.0.1:8000/cache/
+   - Click "Add Sample Articles" first
+   - Reload the page: first load = CACHE MISS, subsequent = CACHE HIT
+   - Click "Clear Cache" then reload to see a fresh MISS
+   - Try the @cache_page decorator demo
+
+3. SESSIONS    → http://127.0.0.1:8000/sessions/
+   - Click "Create Session Variables" — session data appears in the table
+   - Click "Read", "Update", "Delete" to see session CRUD operations
+   - Click "Set Cookies" — new cookies appear in the cookies table
+   - Click "Flush Entire Session" — everything is wiped
+
+4. MODEL INHERITANCE + ORM + ADMIN → http://127.0.0.1:8000/inheritance/
+   - Click "Add Sample Data" to populate the database
+   - Click any Course link to see URL parameter passing (<int:course_id>)
+   - Click any Student link to see <str:roll_number> parameter passing
+   - Click "ORM Iterator Demo" to see iterator() in action
+   - Open /admin/ to see customized admin classes (fieldsets, actions, inlines)
+
+============================================================
+PROJECT FILE STRUCTURE
+============================================================
+
+django_project/
+├── manage.py                     # Django command-line tool
+├── requirements.txt              # pip dependencies
+├── db.sqlite3                    # Created after 'migrate' (git-ignored)
+│
+├── django_project/               # Main project config
+│   ├── settings.py               # ALL configuration (DB, cache, middleware, sessions)
+│   ├── urls.py                   # Root URL router (includes all app URLs)
+│   └── wsgi.py                   # WSGI entry point
+│
+├── templates/
+│   └── base.html                 # Master template (navigation + layout)
+│
+├── middleware_demo/              # APP 1: Custom Middleware
+│   ├── middleware.py             # Class-based + function-based middleware
+│   ├── models.py                 # RequestLog model
+│   ├── views.py                  # View functions with context passing
+│   ├── urls.py                   # URL patterns with app_name namespace
+│   └── templates/middleware_demo/home.html
+│
+├── caching_demo/                 # APP 2: Django Caching
+│   ├── models.py                 # Article model
+│   ├── views.py                  # cache.get/set, @cache_page decorator
+│   ├── urls.py
+│   └── templates/caching_demo/
+│       ├── home.html
+│       └── cached_view.html
+│
+├── sessions_demo/                # APP 3: Sessions & Cookies
+│   ├── views.py                  # Full CRUD: create/access/update/delete/flush
+│   ├── urls.py
+│   └── templates/sessions_demo/
+│       ├── home.html
+│       └── access.html
+│
+└── inheritance_demo/             # APP 4: Models + ORM + Admin + URL params
+    ├── models.py                 # Abstract base, multi-table, proxy models
+    ├── admin.py                  # Customized admin (fieldsets, actions, inlines)
+    ├── views.py                  # iterator(), get_object_or_404, context passing
+    ├── urls.py                   # <int:> and <str:> path converters
+    └── templates/inheritance_demo/
+        ├── home.html
+        ├── course_detail.html    # Shows URL → view parameter passing
+        ├── student_detail.html   # Shows <str:roll_number> parameter
+        └── iterator_demo.html
+
+============================================================
+KEY CONCEPTS COVERED (mapping to PDF topics)
+============================================================
+
+PDF Topic                          → File(s) to Read
+─────────────────────────────────────────────────────────
+Middleware & how it works          → middleware_demo/middleware.py
+                                     settings.py (MIDDLEWARE list)
+Custom Middleware (class+function) → middleware_demo/middleware.py
+Activating Middleware              → settings.py lines 55-95
+Django Caching strategies          → caching_demo/views.py
+                                     settings.py (CACHES dict)
+cache.set/get/delete               → caching_demo/views.py
+@cache_page decorator              → caching_demo/views.py
+Cookies (set/read/delete)          → sessions_demo/views.py
+Sessions (create/access/delete)    → sessions_demo/views.py
+Django Session setup               → settings.py (SESSION_ENGINE)
+Model Inheritance (3 styles)       → inheritance_demo/models.py
+Iterators in Django ORM            → inheritance_demo/views.py (iterator_demo)
+Customizing Django Admin           → inheritance_demo/admin.py
+View → Template data passing       → ALL views.py files (context dict)
+URL → View parameter passing       → inheritance_demo/urls.py + views.py

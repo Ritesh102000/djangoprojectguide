@@ -1,0 +1,31 @@
+# Database (Heroku uses PostgreSQL, not SQLite)
+db.sqlite3
+db.sqlite3-journal
+
+# Python bytecode
+*.pyc
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+venv/
+env/
+.venv/
+ENV/
+
+# IDE / Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment variables (NEVER commit secrets!)
+.env
+
+# Static files (generated, not source)
+staticfiles/

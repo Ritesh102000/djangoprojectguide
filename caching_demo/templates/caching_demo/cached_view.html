@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}cache_page Demo{% endblock %}
+{% block content %}
+
+<div class="demo-section">
+  <h2>@cache_page Decorator Demo</h2>
+  <div class="concept-box">
+    <p>This entire view is cached for <strong>{{ cache_duration }}</strong> using <code>@cache_page</code>.</p>
+    <p>The timestamp below was generated when this view last ran. It will NOT change until the cache expires.</p>
+  </div>
+  <div class="stat-card" style="text-align:center; margin: 20px 0;">
+    <h3>Page Generated At:</h3>
+    <p class="big-number">{{ generated_at }}</p>
+    <p>Reload this page multiple times — the time stays frozen until cache expires.</p>
+  </div>
+  <pre class="code-block">
+from django.views.decorators.cache import cache_page
+
+@cache_page(60 * 2)   # Cache for 2 minutes
+def cached_view_demo(request):
+    current_time = time.strftime('%H:%M:%S')
+    return render(request, 'cached_view.html', {'generated_at': current_time})
+  </pre>
+</div>
+
+<div class="nav-links">
+  <a href="{% url 'caching_demo:home' %}" class="btn">← Back to Caching Demo</a>
+</div>
+{% endblock %}

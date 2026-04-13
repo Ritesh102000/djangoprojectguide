@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Caching Demo{% endblock %}
+
+{% block content %}
+
+<div class="demo-section">
+  <h2>What is Caching?</h2>
+  <div class="concept-box">
+    <p>
+      Caching means <strong>storing the result of an expensive operation in fast memory</strong>
+      so you don't repeat that operation on every request.
+    </p>
+    <p>
+      <strong>Without cache:</strong> Every page load → Database query → Slow response<br>
+      <strong>With cache:</strong> First load → DB query + store in cache → Fast response<br>
+      &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Subsequent loads → Read from cache → Very fast response
+    </p>
+  </div>
+</div>
+
+<!-- ============================================================
+     LIVE CACHE STATUS (data from views.py context)
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Live Cache Demo</h2>
+
+  <!-- Conditionally render different styles based on cache_hit boolean -->
+  {% if cache_hit %}
+    <div class="success-box">
+      <strong>{{ cache_status }}</strong>
+    </div>
+  {% else %}
+    <div class="warning-box">
+      <strong>{{ cache_status }}</strong>
+    </div>
+  {% endif %}
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <h3>WITHOUT Cache</h3>
+      <!-- {{ time_no_cache_ms }} reads from context dict -->
+      <p class="big-number">{{ time_no_cache_ms }}ms</p>
+      <p>Simulated slow DB query every time</p>
+    </div>
+    <div class="stat-card">
+      <h3>WITH Cache</h3>
+      <p class="big-number">{{ time_with_cache_ms }}ms</p>
+      <p>Cache expires after {{ cache_timeout }} seconds</p>
+    </div>
+  </div>
+
+  <div style="margin-top: 15px;">
+    <a href="{% url 'caching_demo:home' %}" class="btn">Reload Page (check for cache HIT)</a>
+    <a href="{% url 'caching_demo:clear_cache' %}" class="btn" style="background:#e74c3c;">
+      Clear Cache (force MISS on next load)
+    </a>
+    <a href="{% url 'caching_demo:add_samples' %}" class="btn" style="background:#27ae60;">
+      Add Sample Articles
+    </a>
+  </div>
+</div>
+
+<!-- ============================================================
+     ARTICLES LIST (from cache or DB)
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Articles ({{ articles|length }} total)</h2>
+  {% if articles %}
+    {% for article in articles %}
+    <div class="code-card">
+      <h3>{{ article.title }}</h3>
+      <p>{{ article.content|truncatewords:20 }}</p>
+      <small>By {{ article.author }} | Views: {{ article.views_count }}</small>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p>No articles yet. <a href="{% url 'caching_demo:add_samples' %}">Add sample articles</a></p>
+  {% endif %}
+</div>
+
+<!-- ============================================================
+     CACHE API CHEAT SHEET
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Django Cache API Cheat Sheet</h2>
+  <pre class="code-block">
+from django.core.cache import cache
+
+# Store a value for 300 seconds (5 minutes)
+cache.set('my_key', my_data, timeout=300)
+
+# Retrieve a value (returns None if missing or expired)
+data = cache.get('my_key')
+
+# Retrieve with a default fallback value
+data = cache.get('my_key', default=[])
+
+# Delete a specific key (cache invalidation)
+cache.delete('my_key')
+
+# Clear the entire cache
+cache.clear()
+
+# Cache-aside pattern (most common):
+data = cache.get('articles')
+if data is None:
+    data = Article.objects.all()   # Hit the DB
+    cache.set('articles', data, timeout=60)
+  </pre>
+</div>
+
+<!-- ============================================================
+     CACHE_PAGE DECORATOR
+     ============================================================ -->
+<div class="demo-section">
+  <h2>@cache_page Decorator (Easiest Way)</h2>
+  <pre class="code-block">
+from django.views.decorators.cache import cache_page
+
+@cache_page(60 * 15)   # Cache this view's HTML for 15 minutes
+def my_view(request):
+    articles = Article.objects.all()   # Only runs on the FIRST request!
+    return render(request, 'list.html', {'articles': articles})
+  </pre>
+  <a href="{% url 'caching_demo:cached_view' %}" class="btn">
+    Try the @cache_page Demo →
+  </a>
+</div>
+
+<!-- ============================================================
+     CACHING STRATEGIES TABLE
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Caching Strategies Comparison</h2>
+  {% for strategy in caching_strategies %}
+  <div class="code-card" style="border-left: 4px solid #3498db;">
+    <h3>{{ strategy.name }}</h3>
+    <p><strong>Backend:</strong> <code>{{ strategy.backend }}</code></p>
+    <p>{{ strategy.description }}</p>
+    <p><strong>Best for:</strong> {{ strategy.best_for }}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- ============================================================
+     SETTINGS.PY CONFIGURATION EXAMPLES
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Configuring Each Cache Backend in settings.py</h2>
+  <pre class="code-block">
+# 1. Local-Memory (default, no setup required)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'my-cache',
+    }
+}
+
+# 2. Filesystem (stores cache as files)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': '/var/tmp/django_cache',  # Directory to store cache files
+    }
+}
+
+# 3. Memcached (requires pip install pymemcache + memcached server)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.memcached.PyMemcacheCache',
+        'LOCATION': '127.0.0.1:11211',  # Address of memcached server
+    }
+}
+
+# 4. Database (run: python manage.py createcachetable first)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'my_cache_table',  # DB table name
+    }
+}
+  </pre>
+</div>
+
+<div class="nav-links">
+  <a href="{% url 'middleware_demo:home' %}" class="btn">← Back: Middleware</a>
+  <a href="{% url 'sessions_demo:home' %}" class="btn btn-next">Next: Sessions Demo →</a>
+</div>
+
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title }}{% endblock %}
+
+{% block content %}
+
+<!-- ============================================================
+     URL → VIEW PARAMETER PASSING DEMO
+     ============================================================ -->
+<div class="demo-section">
+  <h2>URL → View Parameter Demo</h2>
+  <div class="concept-box">
+    <p>
+      The URL you visited was <strong>/inheritance/course/{{ course_id_from_url }}/</strong><br>
+      Django extracted <code>{{ course_id_from_url }}</code> from the URL and passed it as
+      <code>course_id={{ course_id_from_url }}</code> to the <code>course_detail()</code> view function.
+    </p>
+  </div>
+  <pre class="code-block">
+# urls.py
+path('course/&lt;int:course_id&gt;/', views.course_detail, name='course_detail')
+#            ↑                            ↑
+#    int: converts to Python int    keyword argument name
+
+# views.py
+def course_detail(request, course_id):   # ← received as kwarg
+    course = get_object_or_404(Course, pk=course_id)
+    ...
+
+# template — generate the URL dynamically:
+&lt;a href="{% templatetag openblock %} url 'inheritance_demo:course_detail' course.id {% templatetag closeblock %}"&gt;
+  {{ course.title }}
+&lt;/a&gt;
+  </pre>
+</div>
+
+<div class="demo-section">
+  <h2>{{ course.title }}</h2>
+  <p><strong>Instructor:</strong> {{ course.instructor }}</p>
+  <p><strong>Description:</strong> {{ course.description }}</p>
+  <p><strong>Created:</strong> {{ course.created_at|date:"d M Y, H:i" }}</p>
+  <p><strong>Last Updated:</strong> {{ course.updated_at|date:"d M Y, H:i" }}</p>
+
+  <h3>Assignments ({{ assignments|length }})</h3>
+  {% for a in assignments %}
+  <div class="code-card">
+    <strong>{{ a.title }}</strong> |
+    Due: {{ a.due_date|date:"d M Y" }} |
+    Max Marks: {{ a.max_marks }}
+  </div>
+  {% empty %}
+    <p>No assignments for this course.</p>
+  {% endfor %}
+</div>
+
+<a href="{% url 'inheritance_demo:home' %}" class="btn">← Back</a>
+{% endblock %}

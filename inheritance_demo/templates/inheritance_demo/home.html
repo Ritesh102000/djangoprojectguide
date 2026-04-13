@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Model Inheritance Demo{% endblock %}
+
+{% block content %}
+
+<div class="demo-section">
+  <h2>Django Model Inheritance — 3 Styles</h2>
+  <div class="concept-box">
+    <p>Django offers three ways for one model to inherit from another.
+    Each creates a different database structure and serves a different purpose.</p>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <h3>Courses</h3>
+      <p class="big-number">{{ stats.total_courses }}</p>
+      <small>Abstract inheritance demo</small>
+    </div>
+    <div class="stat-card">
+      <h3>Students</h3>
+      <p class="big-number">{{ stats.total_students }}</p>
+      <small>Multi-table inheritance demo</small>
+    </div>
+    <div class="stat-card">
+      <h3>Teachers</h3>
+      <p class="big-number">{{ stats.total_teachers }}</p>
+      <small>Multi-table inheritance demo</small>
+    </div>
+  </div>
+
+  <a href="{% url 'inheritance_demo:add_samples' %}" class="btn" style="background:#27ae60;">
+    Add Sample Data
+  </a>
+</div>
+
+<!-- ============================================================
+     STYLE 1: ABSTRACT BASE CLASS
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Style 1: Abstract Base Class</h2>
+  <div class="concept-box">
+    <p>
+      <code>class TimestampedModel(models.Model)</code> with <code>Meta.abstract = True</code><br>
+      <strong>No DB table</strong> is created for TimestampedModel itself.<br>
+      Its fields (<code>created_at</code>, <code>updated_at</code>) are <strong>copied</strong>
+      into every child's table.
+    </p>
+  </div>
+  <pre class="code-block">
+class TimestampedModel(models.Model):
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True   # ← No table created for this
+
+class Course(TimestampedModel):   # Gets created_at + updated_at for free
+    title = models.CharField(max_length=200)
+    instructor = models.CharField(max_length=100)
+
+class Assignment(TimestampedModel):   # Also gets created_at + updated_at
+    title = models.CharField(max_length=200)
+  </pre>
+
+  <h3>Courses ({{ courses|length }})</h3>
+  {% for course in courses %}
+  <div class="code-card">
+    {# url tag generates the URL for a named route with a parameter #}
+    <h3><a href="{% url 'inheritance_demo:course_detail' course.id %}">{{ course.title }}</a></h3>
+    <p>Instructor: {{ course.instructor }}</p>
+    <p>Assignments: {{ course.assignments.count }}</p>
+    <!-- created_at comes from the abstract parent — works transparently -->
+    <small>Created: {{ course.created_at|date:"d M Y" }}</small>
+  </div>
+  {% empty %}
+    <p>No courses. <a href="{% url 'inheritance_demo:add_samples' %}">Add sample data</a>.</p>
+  {% endfor %}
+</div>
+
+<!-- ============================================================
+     STYLE 2: MULTI-TABLE INHERITANCE
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Style 2: Multi-Table Inheritance</h2>
+  <div class="concept-box">
+    <p>
+      <code>class Student(Person)</code> — Both get their own DB tables.<br>
+      Django creates a hidden <code>OneToOneField</code> (person_ptr) linking them.<br>
+      Querying Student automatically JOINs the Person table — you access
+      <code>student.first_name</code> and it just works.
+    </p>
+  </div>
+  <pre class="code-block">
+class Person(models.Model):          # Table: inheritance_demo_person
+    first_name = models.CharField(...)
+    email = models.EmailField(...)
+
+class Student(Person):               # Table: inheritance_demo_student
+    roll_number = models.CharField(...)    # + person_ptr_id (auto)
+
+# Querying:
+s = Student.objects.get(roll_number='CS001')
+print(s.first_name)   # ← reads from Person table via JOIN (transparent!)
+print(s.roll_number)  # ← reads from Student table
+  </pre>
+
+  <h3>Students</h3>
+  {% for student in students %}
+  <div class="code-card" style="border-left: 4px solid #e74c3c;">
+    <a href="{% url 'inheritance_demo:student_detail' student.roll_number %}">
+      <strong>{{ student.full_name }}</strong>
+    </a>
+    <span> | Roll: {{ student.roll_number }} | Year: {{ student.enrolled_year }}</span>
+    <!-- student.email comes from Person table — accessed via JOIN automatically -->
+    <br><small>{{ student.email }}</small>
+  </div>
+  {% empty %}
+    <p>No students. <a href="{% url 'inheritance_demo:add_samples' %}">Add sample data</a>.</p>
+  {% endfor %}
+</div>
+
+<!-- ============================================================
+     STYLE 3: PROXY MODEL
+     ============================================================ -->
+<div class="demo-section">
+  <h2>Style 3: Proxy Model</h2>
+  <div class="concept-box">
+    <p>
+      <code>class RecentStudent(Student)</code> with <code>Meta.proxy = True</code><br>
+      Uses the <strong>exact same DB table</strong> as Student. No new columns.<br>
+      Adds a different ordering, extra Python methods, and a separate admin section.
+    </p>
+  </div>
+  <pre class="code-block">
+class RecentStudent(Student):
+    class Meta:
+        proxy = True                   # ← Same table as Student
+        ordering = ['-enrolled_year']  # ← Different ordering
+
+    def is_recent(self):               # ← Extra method
+        return self.enrolled_year >= 2023
+
+    @property
+    def status(self):
+        return "Recent" if self.is_recent() else "Old"
+
+# Proxy queries same table, but with different default ordering:
+RecentStudent.objects.all()   # Returns Student rows, sorted by -enrolled_year
+  </pre>
+
+  <h3>Recent Students (enrolled 2023+)</h3>
+  {% for student in recent_students %}
+  <div class="code-card" style="border-left: 4px solid #9b59b6;">
+    <strong>{{ student.full_name }}</strong> |
+    Roll: {{ student.roll_number }} |
+    Year: {{ student.enrolled_year }} |
+    Status: <strong>{{ student.status }}</strong>
+  </div>
+  {% empty %}
+    <p>No recent students found.</p>
+  {% endfor %}
+</div>
+
+<!-- ============================================================
+     NAVIGATION
+     ============================================================ -->
+<div class="demo-section">
+  <h2>More Demos in This Section</h2>
+  <div class="button-group">
+    <a href="{% url 'inheritance_demo:iterator_demo' %}" class="btn">
+      ORM Iterator Demo
+    </a>
+    <a href="/admin/" class="btn" style="background:#34495e;" target="_blank">
+      Open Django Admin Panel
+    </a>
+  </div>
+</div>
+
+<div class="nav-links">
+  <a href="{% url 'sessions_demo:home' %}" class="btn">← Back: Sessions</a>
+</div>
+
+{% endblock %}
